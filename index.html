@@ -40,12 +40,15 @@
       color: var(--text-primary);
       min-height: 100vh;
       line-height: 1.5;
+      padding-top: var(--navbar-height, 86px);
     }
 
     /* Navbar */
     .navbar {
-      position: sticky;
+      position: fixed;
       top: 0;
+      left: 0;
+      right: 0;
       z-index: 50;
       backdrop-filter: blur(14px);
       background: rgba(255, 255, 255, 0.94);
@@ -229,7 +232,7 @@
       border: 1px solid var(--border);
       border-radius: 20px;
       padding: 2rem;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
     }
 
     .card-header {
@@ -516,12 +519,110 @@
     }
 
     @media (max-width: 680px) {
+      .container {
+        padding: 1.5rem 1rem 2.5rem;
+      }
+
+      .hero {
+        margin-bottom: 1.5rem;
+      }
+
+      .hero h2 {
+        font-size: clamp(1.55rem, 7vw, 2rem);
+      }
+
+      .hero p {
+        font-size: 0.9rem;
+      }
+
+      .criteria-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.6rem;
+        margin-bottom: 1.25rem;
+      }
+
+      .criteria-chip {
+        padding: 0.7rem;
+      }
+
       .form-grid {
         grid-template-columns: 1fr;
+        gap: 1rem;
       }
 
       .card {
-        padding: 1.35rem;
+        padding: 1.1rem;
+        border-radius: 16px;
+      }
+
+      .card-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 0.45rem;
+        padding-bottom: 1rem;
+        margin-bottom: 1.1rem;
+      }
+
+      .file-drop {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .file-drop input[type="file"] {
+        width: 100%;
+        max-width: 100%;
+      }
+
+      .submit-row {
+        align-items: stretch;
+        flex-direction: column;
+        margin-top: 1.25rem;
+      }
+
+      .submit-row .btn-primary {
+        width: 100%;
+      }
+
+      .lookup-card {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 1rem;
+      }
+
+      .lookup-form {
+        max-width: none;
+        width: 100%;
+      }
+
+      .lookup-form input {
+        min-width: 0;
+      }
+
+      #submittedDetailsGrid {
+        padding: 1rem !important;
+      }
+
+      #submitAnotherBtn {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .container {
+        padding-right: 0.75rem;
+        padding-left: 0.75rem;
+      }
+
+      .criteria-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .lookup-form {
+        flex-direction: column;
+      }
+
+      .lookup-form .btn-secondary {
+        width: 100%;
       }
     }
   </style>
@@ -538,6 +639,18 @@
       <img src="logo.png" alt="Tantra Utsav Logo" class="nav-logo" onerror="this.style.display='none'" />
     </div>
   </header>
+
+  <script>
+    // Keep the fixed header's space in the document flow, including when its
+    // title wraps to additional lines on small screens.
+    const collegeNavbar = document.querySelector(".navbar");
+    const syncCollegeNavbarHeight = () => {
+      document.documentElement.style.setProperty("--navbar-height", `${collegeNavbar.offsetHeight}px`);
+    };
+    syncCollegeNavbarHeight();
+    new ResizeObserver(syncCollegeNavbarHeight).observe(collegeNavbar);
+    window.addEventListener("load", syncCollegeNavbarHeight);
+  </script>
 
   <main class="container">
     <section class="hero">
