@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Timeverse Hackathon — PPT Submission Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-primary: #f8fafc;
+      --bg-secondary: #f1f5f9;
+      --bg-card: #ffffff;
+      --border: #e2e8f0;
+      --border-focus: #2563eb;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent-cyan: #2563eb;
+      --accent-indigo: #4f46e5;
+      --accent-emerald: #059669;
+      --accent-rose: #e11d48;
+      --gradient: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-primary);
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(37, 99, 235, 0.06), transparent 40%),
+        radial-gradient(circle at 85% 15%, rgba(79, 70, 229, 0.06), transparent 42%);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      background: rgba(255, 255, 255, 0.94);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+    }
+
+    .nav-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .nav-logo {
+      height: 54px;
+      width: auto;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .brand-center {
+      flex: 1;
+      text-align: center;
+      text-decoration: none;
+      color: inherit;
+      padding: 0 0.5rem;
+    }
+
+    .brand-center h1 {
+      font-size: clamp(0.78rem, 1.35vw, 0.98rem);
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: #0f172a;
+      line-height: 1.3;
+    }
+
+    .brand-center span {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent-cyan);
+      margin-top: 2px;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .db-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.38rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(148, 163, 184, 0.1);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .db-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+
+    .db-pill.connected .db-dot {
+      background: var(--accent-emerald);
+      box-shadow: 0 0 8px var(--accent-emerald);
+    }
+
+    .btn-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.5rem 1rem;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      color: var(--text-primary);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      transition: all 0.2s ease;
+    }
+
+    .btn-nav:hover {
+      background: rgba(56, 189, 248, 0.22);
+      transform: translateY(-1px);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 4rem;
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 2.25rem;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      margin-bottom: 1rem;
+    }
+
+    .hero h2 {
+      font-size: clamp(1.75rem, 4vw, 2.5rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 0.65rem;
+    }
+
+    .hero p {
+      color: var(--text-secondary);
+      max-width: 640px;
+      margin: 0 auto;
+      font-size: 0.98rem;
+    }
+
+    /* Criteria Strip */
+    .criteria-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 2rem;
+    }
+
+    .criteria-chip {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.75rem 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .criteria-chip .c-num {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .criteria-chip .c-name {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .criteria-chip .c-marks {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Form Card */
+    .card {
+      background: var(--bg-card);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      padding-bottom: 1.25rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-header h3 {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    .card-header span {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.25rem;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .form-group.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    label .req {
+      color: var(--accent-rose);
+      margin-left: 2px;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      padding: 0.72rem 0.95rem;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.92rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 100px;
+    }
+
+    .hint {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .file-drop {
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 1rem;
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .file-drop input[type="file"] {
+      border: none;
+      background: transparent;
+      padding: 0;
+      font-size: 0.85rem;
+      width: auto;
+    }
+
+    .submit-row {
+      margin-top: 1.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: var(--gradient);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.96rem;
+      padding: 0.85rem 2rem;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s;
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.25);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 30px rgba(56, 189, 248, 0.38);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .status-banner {
+      margin-top: 1.5rem;
+      padding: 1.15rem 1.25rem;
+      border-radius: 14px;
+      display: none;
+      font-size: 0.92rem;
+    }
+
+    .status-banner.success {
+      display: block;
+      background: #ecfdf5;
+      border: 1px solid #6ee7b7;
+      color: #065f46;
+    }
+
+    .status-banner.error {
+      display: block;
+      background: #fff1f2;
+      border: 1px solid #fda4af;
+      color: #9f1239;
+    }
+
+    .submission-id-box {
+      display: inline-block;
+      margin-top: 0.5rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 6px;
+      background: #d1fae5;
+      font-family: monospace;
+      font-weight: 700;
+      color: #065f46;
+    }
+
+    /* Recent Submissions Check */
+    .lookup-card {
+      margin-top: 1.75rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.35rem 1.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .lookup-card p {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .lookup-form {
+      display: flex;
+      gap: 0.6rem;
+      flex: 1;
+      max-width: 380px;
+    }
+
+    .btn-secondary {
+      padding: 0.65rem 1.1rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(148, 163, 184, 0.2);
+    }
+
+    /* Success Popup Modal */
+    .popup-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 100;
+    }
+
+    .popup-backdrop.open {
+      display: flex;
+    }
+
+    .popup-card {
+      width: 100%;
+      max-width: 420px;
+      background: #ffffff;
+      border: 1px solid #a7f3d0;
+      border-radius: 20px;
+      padding: 2rem 1.75rem;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
+      animation: popIn 0.2s ease-out;
+    }
+
+    @keyframes popIn {
+      from {
+        transform: scale(0.92);
+        opacity: 0;
+      }
+
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    .popup-icon {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 1rem;
+      border-radius: 50%;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #34d399;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.75rem;
+      font-weight: 800;
+    }
+
+    .popup-card h3 {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 0.45rem;
+    }
+
+    .popup-card p {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-bottom: 1.1rem;
+    }
+
+    footer {
+      text-align: center;
+      padding: 2rem 1rem;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+
+    @media (max-width: 680px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .card {
+        padding: 1.35rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <img src="asjclogo%20.png" alt="College Logo" class="nav-logo" onerror="this.style.display='none'" />
+      <a href="index.html" class="brand-center">
+        <h1>BUNTS SANGHA MUMBAI'S ANNA LEELA COLLEGE OF COMMERCE AND ECONOMICS &amp; SHOBHA JAYARAM SHETTY COLLEGE FOR BMS (AUTONOMOUS)</h1>
+        <span>Timeverse Hackathon &bull; Tantra Utsav &bull; Official PPT Submission Portal</span>
+      </a>
+      <img src="logo.png" alt="Tantra Utsav Logo" class="nav-logo" onerror="this.style.display='none'" />
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-badge">Timeverse Hackathon 2026 &bull; TantraUtsav</div>
+      <h2>Submit Your Hackathon Presentation</h2>
+      <p>
+        Upload your team's details and presentation file for evaluation by the Timeverse Hackathon judging panel.
+      </p>
+    </section>
+
+    <section class="criteria-strip" aria-label="Judging Criteria Overview">
+      <div class="criteria-chip">
+        <span class="c-num">Criteria 01</span>
+        <span class="c-name">Problem Identification &amp; Understanding</span>
+        <span class="c-marks">10 Marks</span>
+      </div>
+      <div class="criteria-chip">
+        <span class="c-num">Criteria 02</span>
+        <span class="c-name">Innovation &amp; Creativity</span>
+        <span class="c-marks">10 Marks</span>
+      </div>
+      <div class="criteria-chip">
+        <span class="c-num">Criteria 03</span>
+        <span class="c-name">Proposed Solution &amp; Feasibility</span>
+        <span class="c-marks">10 Marks</span>
+      </div>
+      <div class="criteria-chip">
+        <span class="c-num">Criteria 04</span>
+        <span class="c-name">Technical Approach &amp; Plan</span>
+        <span class="c-marks">10 Marks</span>
+      </div>
+      <div class="criteria-chip">
+        <span class="c-num">Criteria 05</span>
+        <span class="c-name">Presentation Quality &amp; Clarity</span>
+        <span class="c-marks">10 Marks</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h3 id="formCardTitle">Team &amp; PPT Submission Form</h3>
+          <span id="formCardSubtitle">All fields marked with * are mandatory</span>
+        </div>
+        <span>Total Evaluation: <strong>50 Marks</strong></span>
+      </div>
+
+      <form id="submissionForm">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="teamName">Team Name <span class="req">*</span></label>
+            <input type="text" id="teamName" name="teamName" placeholder="e.g., Quantum Coders" required />
+          </div>
+
+          <div class="form-group">
+            <label for="track">
+              Hackathon Problem Statement <span class="req">*</span>
+            </label>
+
+            <select id="track" name="track" required>
+              <option value="">Select a Problem Statement...</option>
+
+              <option value="PS-01 - Smart Campus Navigation">
+                PS-01 - Smart Campus Navigation
+              </option>
+
+              <option value="PS-02 - Digital Lost & Found">
+                PS-02 - Digital Lost & Found
+              </option>
+
+              <option value="PS-03 - Smart Attendance System">
+                PS-03 - Smart Attendance System
+              </option>
+
+              <option value="PS-04 - Campus Complaint Management">
+                PS-04 - Campus Complaint Management
+              </option>
+
+              <option value="PS-05 - College Event Management Platform">
+                PS-05 - College Event Management Platform
+              </option>
+
+              <option value="PS-06 - AI-Powered Career Guidance">
+                PS-06 - AI-Powered Career Guidance
+              </option>
+
+              <option value="PS-07 - Fake News Detection">
+                PS-07 - Fake News Detection
+              </option>
+
+              <option value="PS-08 - AI Resume Analyzer">
+                PS-08 - AI Resume Analyzer
+              </option>
+
+              <option value="PS-09 - Smart Study Assistant">
+                PS-09 - Smart Study Assistant
+              </option>
+
+              <option value="PS-10 - Student Performance Support System">
+                PS-10 - Student Performance Support System
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="leaderName">Team Leader Name <span class="req">*</span></label>
+            <input type="text" id="leaderName" name="leaderName" placeholder="Full name" required />
+          </div>
+
+          <div class="form-group">
+            <label for="leaderEmail">Leader Email <span class="req">*</span></label>
+            <input type="email" id="leaderEmail" name="leaderEmail" placeholder="leader@example.com" required />
+          </div>
+
+          <div class="form-group">
+            <label for="phone">Contact Number <span class="req">*</span></label>
+            <input type="tel" id="phone" name="phone" placeholder="+91 98765 43210" required />
+          </div>
+
+          <div class="form-group">
+            <label for="college">College / Institution <span class="req">*</span></label>
+            <input type="text" id="college" name="college" placeholder="Institution name" required />
+          </div>
+
+          <div class="form-group full">
+            <label for="pptFile">Upload PPT / PDF Presentation (Max 2 MB) <span class="req">*</span></label>
+            <div class="file-drop">
+              <input type="file" id="pptFile" accept=".ppt,.pptx,.pdf" required />
+              <span id="fileInfo" class="hint">No file selected</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="submit-row">
+          <span class="hint">Submissions are timestamped and immediately visible to judges.</span>
+          <button type="submit" id="submitBtn" class="btn-primary">Submit Presentation</button>
+        </div>
+
+        <div id="statusBanner" class="status-banner" role="alert"></div>
+      </form>
+
+      <div id="submittedView" style="display: none;">
+        <div
+          style="padding: 1.25rem; border-radius: 14px; background: #ecfdf5; border: 1px solid #a7f3d0; margin-bottom: 1.25rem;">
+          <strong style="color: #059669; font-size: 1.05rem;">&#10003; PPT Submission Successful</strong>
+          <p style="color: var(--text-secondary); font-size: 0.88rem; margin-top: 0.25rem;">
+            Your team's presentation has been recorded and is now visible to the judging panel.
+          </p>
+        </div>
+        <div id="submittedDetailsGrid" class="form-grid"
+          style="background: #f8fafc; border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; margin-bottom: 1.25rem; font-size: 0.9rem;">
+        </div>
+        <div style="display: flex; justify-content: flex-end;">
+          <button type="button" id="submitAnotherBtn" class="btn-secondary">Submit Another Presentation</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="lookup-card">
+      <div>
+        <strong>Already submitted?</strong>
+        <p>Check your submission status using your Team Name or Submission ID.</p>
+      </div>
+      <div class="lookup-form">
+        <input type="text" id="lookupInput" placeholder="Enter ID (TVH-...) or Team Name" />
+        <button type="button" id="lookupBtn" class="btn-secondary">Check Status</button>
+      </div>
+      <div id="lookupResult" style="width: 100%; display: none; font-size: 0.86rem; color: var(--text-secondary);">
+      </div>
+    </section>
+  </main>
+
+
+
+  <!-- PPT Submission Successful Popup -->
+  <div id="successPopupModal" class="popup-backdrop" role="dialog" aria-modal="true" aria-labelledby="popupTitle">
+    <div class="popup-card">
+      <div class="popup-icon">&#10003;</div>
+      <h3 id="popupTitle">PPT Submission Successful!</h3>
+      <p id="popupDetails">Your presentation has been submitted.</p>
+      <div style="margin-bottom: 1.25rem;">
+        <span class="submission-id-box" id="popupSubId">TVH-XXXXXX</span>
+      </div>
+      <button type="button" id="closePopupBtn" class="btn-primary" style="width: 100%; padding: 0.75rem;">
+        OK, Done
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // NEON DATABASE CONFIGURATION
+    // Paste your Neon connection string below OR configure it in jubging.html
+    // Example: "postgresql://user:password@ep-xyz.us-east-2.aws.neon.tech/neondb?sslmode=require"
+    // =========================================================================
+    const DEFAULT_NEON_URL = "postgresql://neondb_owner:npg_V3PU1JRFNclz@ep-winter-moon-bevugdbe-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
+    const STORAGE_KEY_NEON = "timeverse_neon_url";
+    const STORAGE_KEY_SUBS = "timeverse_submissions_v1";
+
+    function getNeonUrl() {
+      return (localStorage.getItem(STORAGE_KEY_NEON) || DEFAULT_NEON_URL || "").trim();
+    }
+
+    function parseNeonEndpoints(connStr) {
+      const url = new URL(connStr.replace(/^postgres(ql)?:\/\//i, "https://"));
+      const directHost = url.hostname.replace("-pooler.", ".");
+      const endpoints = [`https://${directHost}/sql`];
+      if (url.hostname !== directHost) {
+        endpoints.push(`https://${url.hostname}/sql`);
+      }
+      return endpoints;
+    }
+
+    function cleanNeonConnStr(connStr) {
+      return connStr.replace(/([?&])channel_binding=[^&]*/gi, "").replace(/\?&/, "?").replace(/[?&]$/, "");
+    }
+
+    async function neonQuery(query, params = []) {
+      const rawConn = getNeonUrl();
+      if (!rawConn) throw new Error("NO_NEON_URL");
+      const connStr = cleanNeonConnStr(rawConn);
+      const candidates = [
+        "/api/sql",
+        "http://127.0.0.1:3000/api/sql",
+        ...parseNeonEndpoints(connStr)
+      ];
+      let lastErr = null;
+      for (const endpoint of candidates) {
+        try {
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Neon-Connection-String": connStr
+            },
+            body: JSON.stringify({ query, params })
+          });
+          if (res.status === 404 || res.status === 405) continue;
+          if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`Neon HTTP ${res.status}: ${errText}`);
+          }
+          return await res.json();
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw new Error("Could not reach Neon DB (browser CORS blocked). Run 'node server.js' and try again.");
+    }
+
+    async function ensureNeonTables() {
+      await neonQuery(`
+        CREATE TABLE IF NOT EXISTS submissions (
+          id TEXT PRIMARY KEY,
+          team_name TEXT NOT NULL,
+          track TEXT NOT NULL,
+          leader_name TEXT NOT NULL,
+          leader_email TEXT NOT NULL,
+          phone TEXT NOT NULL,
+          college TEXT NOT NULL,
+          project_title TEXT NOT NULL,
+          abstract TEXT NOT NULL,
+          ppt_url TEXT NOT NULL,
+          repo_url TEXT,
+          file_name TEXT,
+          file_data TEXT,
+          submitted_at TIMESTAMPTZ DEFAULT NOW(),
+          score_problem NUMERIC DEFAULT NULL,
+          score_innovation NUMERIC DEFAULT NULL,
+          score_feasibility NUMERIC DEFAULT NULL,
+          score_technical NUMERIC DEFAULT NULL,
+          score_presentation NUMERIC DEFAULT NULL,
+          total_score NUMERIC DEFAULT NULL,
+          judge_remarks TEXT DEFAULT NULL,
+          evaluated_at TIMESTAMPTZ DEFAULT NULL
+        );
+      `);
+    }
+
+    function getLocalSubmissions() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY_SUBS) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalSubmission(record) {
+      const list = getLocalSubmissions();
+      list.unshift(record);
+      localStorage.setItem(STORAGE_KEY_SUBS, JSON.stringify(list));
+    }
+
+    // File reader helper (up to 2MB)
+    let attachedFile = { name: "", data: "" };
+    document.getElementById("pptFile").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      const info = document.getElementById("fileInfo");
+      if (!file) {
+        attachedFile = { name: "", data: "" };
+        info.textContent = "No file selected";
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        alert("File exceeds 2 MB limit. Please compress your presentation and try again.");
+        e.target.value = "";
+        attachedFile = { name: "", data: "" };
+        info.textContent = "File too large (max 2 MB)";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        attachedFile = { name: file.name, data: reader.result };
+        info.textContent = `Attached: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function showSubmittedView(record, savedToNeon) {
+      document.getElementById("submissionForm").style.display = "none";
+      document.getElementById("formCardTitle").textContent = "PPT Submission Details";
+      document.getElementById("formCardSubtitle").textContent = savedToNeon
+        ? "Saved to Neon PostgreSQL"
+        : "Saved locally";
+
+      const grid = document.getElementById("submittedDetailsGrid");
+      grid.innerHTML = `
+        <div><span class="hint">Submission ID</span><br/><strong style="color: var(--accent-cyan); font-family: monospace;">${record.id}</strong></div>
+        <div><span class="hint">Team Name</span><br/><strong>${record.team_name}</strong></div>
+        <div><span class="hint">Hackathon Track</span><br/><strong>${record.track}</strong></div>
+        <div><span class="hint">Team Leader</span><br/><strong>${record.leader_name}</strong></div>
+        <div><span class="hint">Leader Email</span><br/><strong>${record.leader_email}</strong></div>
+        <div><span class="hint">Contact Number</span><br/><strong>${record.phone}</strong></div>
+        <div><span class="hint">College / Institution</span><br/><strong>${record.college}</strong></div>
+        <div><span class="hint">Uploaded Presentation</span><br/><strong>${record.file_name || "Presentation"}</strong></div>
+      `;
+      document.getElementById("submittedView").style.display = "block";
+    }
+
+    document.getElementById("submitAnotherBtn").addEventListener("click", () => {
+      document.getElementById("submittedView").style.display = "none";
+      document.getElementById("submissionForm").style.display = "block";
+      document.getElementById("formCardTitle").textContent = "Team & PPT Submission Form";
+      document.getElementById("formCardSubtitle").textContent = "All fields marked with * are mandatory";
+    });
+
+    function showSuccessPopup(teamName, fileName, id) {
+      document.getElementById("popupDetails").textContent =
+        `Team "${teamName}" — ${fileName || "Presentation"} submitted successfully.`;
+      document.getElementById("popupSubId").textContent = id;
+      document.getElementById("successPopupModal").classList.add("open");
+    }
+
+    document.getElementById("closePopupBtn").addEventListener("click", () => {
+      document.getElementById("successPopupModal").classList.remove("open");
+    });
+
+    document.getElementById("successPopupModal").addEventListener("click", (e) => {
+      if (e.target.id === "successPopupModal") {
+        e.target.classList.remove("open");
+      }
+    });
+
+    function generateId() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "TVH-";
+      for (let i = 0; i < 6; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    document.getElementById("submissionForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("submitBtn");
+      const banner = document.getElementById("statusBanner");
+      banner.className = "status-banner";
+      banner.style.display = "none";
+
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+
+      const id = generateId();
+      const record = {
+        id,
+        team_name: document.getElementById("teamName").value.trim(),
+        track: document.getElementById("track").value,
+        leader_name: document.getElementById("leaderName").value.trim(),
+        leader_email: document.getElementById("leaderEmail").value.trim(),
+        phone: document.getElementById("phone").value.trim(),
+        college: document.getElementById("college").value.trim(),
+        project_title: "",
+        abstract: "",
+        ppt_url: "",
+        repo_url: "",
+        file_name: attachedFile.name,
+        file_data: attachedFile.data,
+        submitted_at: new Date().toISOString(),
+        score_problem: null,
+        score_innovation: null,
+        score_feasibility: null,
+        score_technical: null,
+        score_presentation: null,
+        total_score: null,
+        judge_remarks: null,
+        evaluated_at: null
+      };
+
+      let savedToNeon = false;
+      try {
+        if (getNeonUrl()) {
+          await ensureNeonTables();
+          await neonQuery(
+            `INSERT INTO submissions (
+              id, team_name, track, leader_name, leader_email, phone, college,
+              project_title, abstract, ppt_url, repo_url, file_name, file_data, submitted_at
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+            [
+              record.id, record.team_name, record.track, record.leader_name,
+              record.leader_email, record.phone, record.college, record.project_title,
+              record.abstract, record.ppt_url, record.repo_url, record.file_name,
+              record.file_data, record.submitted_at
+            ]
+          );
+          savedToNeon = true;
+        }
+        // Always mirror locally as well
+        saveLocalSubmission(record);
+
+        showSubmittedView(record, savedToNeon);
+        showSuccessPopup(record.team_name, record.file_name, id);
+        e.target.reset();
+        attachedFile = { name: "", data: "" };
+        document.getElementById("fileInfo").textContent = "No file selected";
+      } catch (err) {
+        console.error(err);
+        // Save locally so user doesn't lose data if Neon fails
+        saveLocalSubmission(record);
+        banner.className = "status-banner error";
+        banner.innerHTML = `
+          <strong>Neon DB Warning:</strong> ${err.message}.<br/>
+          Your submission was saved locally with ID <span class="submission-id-box">${id}</span>. Please notify the organizer.
+        `;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit Presentation";
+      }
+    });
+
+    // Lookup status
+    document.getElementById("lookupBtn").addEventListener("click", async () => {
+      const q = document.getElementById("lookupInput").value.trim().toLowerCase();
+      const out = document.getElementById("lookupResult");
+      if (!q) return;
+
+      out.style.display = "block";
+      out.textContent = "Searching...";
+
+      let match = null;
+      try {
+        if (getNeonUrl()) {
+          const res = await neonQuery(
+            `SELECT id, team_name, project_title, file_name, total_score, evaluated_at, submitted_at
+             FROM submissions
+             WHERE LOWER(id) = $1 OR LOWER(team_name) LIKE $2
+             ORDER BY submitted_at DESC LIMIT 1`,
+            [q, `%${q}%`]
+          );
+          if (res.rows && res.rows.length > 0) match = res.rows[0];
+        }
+      } catch (e) {
+        console.warn("Neon lookup fallback:", e);
+      }
+
+      if (!match) {
+        const local = getLocalSubmissions();
+        match = local.find(
+          (s) => s.id.toLowerCase() === q || s.team_name.toLowerCase().includes(q)
+        );
+      }
+
+      if (!match) {
+        out.innerHTML = `<span style="color:#e11d48;">No submission found matching "${q}".</span>`;
+      } else {
+        const evaluated = match.total_score !== null && match.total_score !== undefined;
+        const titlePart = match.project_title ? ` &mdash; <em>${match.project_title}</em>` : "";
+        const filePart = match.file_name ? ` &bull; File: <em>${match.file_name}</em>` : "";
+        out.innerHTML = `
+          <div style="padding:0.75rem; border-radius:10px; background:#f8fafc; border:1px solid var(--border); margin-top:0.5rem;">
+            <strong>${match.team_name}</strong> (${match.id})${titlePart}${filePart}<br/>
+            Status: ${evaluated
+            ? `<span style="color:#059669; font-weight:600;">Success! PPT Submitted &bull; Evaluated (${match.total_score}/50)</span>`
+            : `<span style="color:#059669; font-weight:600;">Success! PPT Submitted &bull; Pending Judging</span>`
+          }
+          </div>
+        `;
+      }
+    });
+  </script>
+</body>
+
+</html>
