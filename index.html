@@ -40,13 +40,12 @@
       color: var(--text-primary);
       min-height: 100vh;
       line-height: 1.5;
-      padding-top: var(--navbar-height, 86px);
     }
 
     /* Navbar */
     .navbar {
-      position: fixed;
-      top: 0;
+      position: static;
+      margin: 0 auto;
       left: 0;
       right: 0;
       z-index: 50;
@@ -157,7 +156,12 @@
 
     .hero {
       text-align: center;
-      margin-bottom: 2.25rem;
+      margin-bottom: 1.75rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2rem 1.5rem;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
     }
 
     .hero-badge {
@@ -199,11 +203,12 @@
     .criteria-chip {
       background: var(--bg-card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 0.75rem 0.9rem;
+      border-radius: 14px;
+      padding: 0.85rem 0.95rem;
       display: flex;
       flex-direction: column;
       gap: 0.2rem;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
     }
 
     .criteria-chip .c-num {
@@ -405,13 +410,14 @@
       margin-top: 1.75rem;
       background: var(--bg-card);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 1.35rem 1.75rem;
+      border-radius: 20px;
+      padding: 1.5rem 1.75rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
       flex-wrap: wrap;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
     }
 
     .lookup-card p {
@@ -640,18 +646,6 @@
     </div>
   </header>
 
-  <script>
-    // Keep the fixed header's space in the document flow, including when its
-    // title wraps to additional lines on small screens.
-    const collegeNavbar = document.querySelector(".navbar");
-    const syncCollegeNavbarHeight = () => {
-      document.documentElement.style.setProperty("--navbar-height", `${collegeNavbar.offsetHeight}px`);
-    };
-    syncCollegeNavbarHeight();
-    new ResizeObserver(syncCollegeNavbarHeight).observe(collegeNavbar);
-    window.addEventListener("load", syncCollegeNavbarHeight);
-  </script>
-
   <main class="container">
     <section class="hero">
       <div class="hero-badge">Timeverse Hackathon 2026 &bull; TantraUtsav</div>
@@ -702,7 +696,11 @@
         <div class="form-grid">
           <div class="form-group">
             <label for="teamName">Team Name <span class="req">*</span></label>
-            <input type="text" id="teamName" name="teamName" placeholder="e.g., Quantum Coders" required />
+            <div style="display: flex; gap: 0.5rem;">
+              <input type="text" id="teamName" name="teamName" placeholder="e.g., Quantum Coders" required />
+              <button type="button" id="checkTeamBtn" class="btn-secondary" title="Check if team is allowed to submit PPT">Check</button>
+            </div>
+            <span id="teamEligibilityMsg" class="hint" style="display: none; font-weight: 600;"></span>
           </div>
 
           <div class="form-group">
@@ -849,6 +847,8 @@
     const DEFAULT_NEON_URL = "postgresql://neondb_owner:npg_V3PU1JRFNclz@ep-winter-moon-bevugdbe-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
     const STORAGE_KEY_NEON = "timeverse_neon_url";
     const STORAGE_KEY_SUBS = "timeverse_submissions_v1";
+    const STORAGE_KEY_ALLOWED = "timeverse_allowed_teams_v1";
+    const STORAGE_KEY_ENFORCE = "timeverse_enforce_allowed_v1";
 
     function getNeonUrl() {
       return (localStorage.getItem(STORAGE_KEY_NEON) || DEFAULT_NEON_URL || "").trim();
@@ -928,7 +928,99 @@
           evaluated_at TIMESTAMPTZ DEFAULT NULL
         );
       `);
+      await neonQuery(`
+        CREATE TABLE IF NOT EXISTS allowed_teams (
+          team_name TEXT PRIMARY KEY,
+          allowed BOOLEAN NOT NULL DEFAULT TRUE,
+          added_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `);
+      await neonQuery(`
+        CREATE TABLE IF NOT EXISTS hackathon_settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        );
+      `);
     }
+
+    async function checkTeamEligibility(teamName) {
+      const clean = (teamName || "").trim();
+      if (!clean) return { allowed: false, reason: "Please enter a team name." };
+      const lower = clean.toLowerCase();
+
+      let enforce = localStorage.getItem(STORAGE_KEY_ENFORCE) === "true";
+      let allowedList = [];
+      try {
+        allowedList = JSON.parse(localStorage.getItem(STORAGE_KEY_ALLOWED) || "[]");
+      } catch {
+        allowedList = [];
+      }
+      let existingSub = null;
+
+      try {
+        if (getNeonUrl()) {
+          await ensureNeonTables();
+          const setRes = await neonQuery(
+            `SELECT value FROM hackathon_settings WHERE key = 'enforce_allowed_teams' LIMIT 1`
+          );
+          if (setRes.rows && setRes.rows.length > 0) {
+            enforce = setRes.rows[0].value === "true";
+          }
+          const allowRes = await neonQuery(
+            `SELECT team_name, allowed FROM allowed_teams WHERE LOWER(team_name) = $1 LIMIT 1`,
+            [lower]
+          );
+          if (allowRes.rows && allowRes.rows.length > 0) {
+            allowedList = allowRes.rows;
+          }
+          const subRes = await neonQuery(
+            `SELECT id FROM submissions WHERE LOWER(team_name) = $1 LIMIT 1`,
+            [lower]
+          );
+          if (subRes.rows && subRes.rows.length > 0) {
+            existingSub = subRes.rows[0];
+          }
+        }
+      } catch (e) {
+        console.warn("Eligibility Neon fallback:", e);
+      }
+
+      if (!existingSub) {
+        existingSub = getLocalSubmissions().find((s) => (s.team_name || "").toLowerCase() === lower);
+      }
+
+      const matchEntry = allowedList.find((t) => (t.team_name || "").toLowerCase() === lower);
+
+      if (matchEntry && matchEntry.allowed === false) {
+        return { allowed: false, reason: "This team is not allowed to submit a PPT. Contact the organizer." };
+      }
+      if (enforce && (!matchEntry || matchEntry.allowed !== true)) {
+        return { allowed: false, reason: "This team is not on the allowed teams list. Contact the organizer." };
+      }
+      if (existingSub) {
+        return { allowed: false, reason: `This team has already submitted a PPT (ID: ${existingSub.id}).` };
+      }
+      return { allowed: true, reason: "Team is allowed to submit PPT." };
+    }
+
+    async function updateEligibilityUI() {
+      const name = document.getElementById("teamName").value.trim();
+      const msgEl = document.getElementById("teamEligibilityMsg");
+      if (!name) {
+        msgEl.style.display = "none";
+        return null;
+      }
+      msgEl.style.display = "block";
+      msgEl.style.color = "var(--text-muted)";
+      msgEl.textContent = "Checking team eligibility...";
+      const res = await checkTeamEligibility(name);
+      msgEl.style.color = res.allowed ? "#059669" : "#e11d48";
+      msgEl.textContent = (res.allowed ? "✓ " : "✕ ") + res.reason;
+      return res;
+    }
+
+    document.getElementById("checkTeamBtn").addEventListener("click", updateEligibilityUI);
+    document.getElementById("teamName").addEventListener("blur", updateEligibilityUI);
 
     function getLocalSubmissions() {
       try {
@@ -1031,7 +1123,16 @@
       banner.style.display = "none";
 
       btn.disabled = true;
-      btn.textContent = "Submitting...";
+      btn.textContent = "Checking & Submitting...";
+
+      const eligibility = await updateEligibilityUI();
+      if (eligibility && !eligibility.allowed) {
+        banner.className = "status-banner error";
+        banner.innerHTML = `<strong>Submission Blocked:</strong> ${eligibility.reason}`;
+        btn.disabled = false;
+        btn.textContent = "Submit Presentation";
+        return;
+      }
 
       const id = generateId();
       const record = {
