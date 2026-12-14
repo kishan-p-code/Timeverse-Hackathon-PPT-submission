@@ -607,6 +607,22 @@
       box-shadow: 0 24px 70px rgba(15, 23, 42, 0.25);
     }
 
+    .ppt-modal:fullscreen {
+      width: 100vw;
+      max-width: none;
+      height: 100vh;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .pptx-renderer {
+      display: block;
+      width: 100%;
+      min-height: 680px;
+      flex: 0 0 auto;
+      background: #fff;
+    }
+
     .ppt-modal-header {
       padding: 0.9rem 1.25rem;
       border-bottom: 1px solid var(--border);
@@ -788,7 +804,10 @@
             <h3>Presentation Preview</h3>
             <span id="pptInlineSubtitle" style="font-size: 0.78rem; color: var(--text-secondary);">Select a team to open PPT</span>
           </div>
-          <a id="pptInlineDownload" href="#" download class="btn-outline" style="display: none;">Download PPT</a>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap; justify-content:flex-end;">
+            <button type="button" id="pptInlineFullscreenBtn" class="btn-outline">Full Screen</button>
+            <a id="pptInlineDownload" href="#" download class="btn-outline" style="display: none;">Download PPT</a>
+          </div>
         </div>
         <div id="pptInlineBody" class="ppt-inline-body">
           <div class="empty-state">Select a team above to open their PPT on the left.</div>
@@ -880,6 +899,7 @@
         </div>
         <div style="display: flex; gap: 0.6rem; align-items: center;">
           <a id="pptModalDownload" href="#" download class="btn-outline" style="display: none;">Download File</a>
+          <button type="button" id="pptModalFullscreenBtn" class="btn-outline">Full Screen</button>
           <button type="button" id="closePptModalBtn" class="btn-ghost" style="padding: 0.35rem 0.75rem;">Close &times;</button>
         </div>
       </div>
@@ -1381,6 +1401,10 @@
 
     function closePptViewer() {
       pptModal.classList.remove("open");
+      const modalContent = pptModal.querySelector(".ppt-modal");
+      if (document.fullscreenElement === modalContent) {
+        document.exitFullscreen().catch(() => {});
+      }
       document.getElementById("pptModalBody").innerHTML = "";
       if (currentBlobUrl) {
         URL.revokeObjectURL(currentBlobUrl);
@@ -1389,6 +1413,36 @@
     }
 
     document.getElementById("closePptModalBtn").addEventListener("click", closePptViewer);
+    async function togglePptFullscreen() {
+      const modalContent = pptModal.querySelector(".ppt-modal");
+      try {
+        if (document.fullscreenElement === modalContent) {
+          await document.exitFullscreen();
+        } else if (modalContent.requestFullscreen) {
+          await modalContent.requestFullscreen();
+        }
+      } catch (error) {
+        console.warn("Fullscreen mode unavailable:", error);
+      }
+    }
+    document.getElementById("pptModalFullscreenBtn").addEventListener("click", togglePptFullscreen);
+    document.addEventListener("fullscreenchange", () => {
+      const isFullscreen = document.fullscreenElement === pptModal.querySelector(".ppt-modal");
+      document.getElementById("pptModalFullscreenBtn").textContent = isFullscreen ? "Exit Full Screen" : "Full Screen";
+    });
+    document.getElementById("pptInlineFullscreenBtn").addEventListener("click", () => {
+      const item = allSubmissions.find((submission) => submission.id === selectedId);
+      if (!item) {
+        alert("Select a team first to open its presentation.");
+        return;
+      }
+      // openPptViewer opens the modal synchronously before starting its render.
+      openPptViewer(item);
+      const modalContent = pptModal.querySelector(".ppt-modal");
+      if (modalContent.requestFullscreen) {
+        modalContent.requestFullscreen().catch((error) => console.warn("Fullscreen mode unavailable:", error));
+      }
+    });
     pptModal.addEventListener("click", (e) => {
       if (e.target === pptModal) closePptViewer();
     });
@@ -1454,6 +1508,48 @@
       }
     }
 
+    let pptxViewerScriptPromise;
+    async function loadPptxViewer() {
+      if (!customElements.get("pptx-viewer")) {
+        if (!pptxViewerScriptPromise) {
+          pptxViewerScriptPromise = new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = "https://cdn.jsdelivr.net/npm/@meshesha/pptxjs@2.0.0/dist/pptxjs.umd.min.js";
+            script.onload = resolve;
+            script.onerror = () => reject(new Error("PPTX viewer library could not load."));
+            document.head.appendChild(script);
+          });
+        }
+        await pptxViewerScriptPromise;
+        await customElements.whenDefined("pptx-viewer");
+      }
+    }
+
+    async function renderPptxSlides(dataUrl, container) {
+      await loadPptxViewer();
+      const viewer = document.createElement("pptx-viewer");
+      viewer.className = "pptx-renderer";
+      viewer.setAttribute("mode", "list");
+      viewer.setAttribute("scale", "fit");
+      viewer.setAttribute("keyboard", "false");
+      viewer.source = dataUrlToUint8Array(dataUrl);
+
+      const loaded = new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error("PPTX rendering took too long.")), 30000);
+        viewer.addEventListener("pptx-load", () => {
+          clearTimeout(timeout);
+          resolve();
+        }, { once: true });
+        viewer.addEventListener("pptx-error", (event) => {
+          clearTimeout(timeout);
+          reject(event.detail?.error || new Error("This PPTX could not be rendered."));
+        }, { once: true });
+      });
+
+      container.replaceChildren(viewer);
+      await loaded;
+    }
+
     function toEmbedUrl(url) {
       if (!url) return "";
       if (url.includes("drive.google.com")) {
@@ -1496,6 +1592,12 @@
       }
 
       if (item.file_data && isPptx) {
+        try {
+          await renderPptxSlides(item.file_data, bodyEl);
+          return;
+        } catch (err) {
+          console.warn("High fidelity PPTX renderer unavailable; using text fallback:", err);
+        }
         if (typeof JSZip === "undefined") {
           bodyEl.innerHTML = `<div class="empty-state">PPTX preview library could not load offline. Use Download PPT above.</div>`;
           return;
@@ -1612,6 +1714,12 @@
       }
 
       if (item.file_data && isPptx) {
+        try {
+          await renderPptxSlides(item.file_data, bodyEl);
+          return;
+        } catch (err) {
+          console.warn("High fidelity PPTX renderer unavailable; using text fallback:", err);
+        }
         if (typeof JSZip === "undefined") {
           bodyEl.innerHTML = `<div class="empty-state">PPTX preview library could not load offline. Please use the Download File button above.</div>`;
           return;
