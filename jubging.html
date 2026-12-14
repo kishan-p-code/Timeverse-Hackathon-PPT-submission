@@ -375,9 +375,11 @@
       grid-template-columns: 1.25fr 1fr;
       gap: 1.25rem;
       align-items: start;
+      min-width: 0;
     }
 
     .panel {
+      min-width: 0;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 18px;
@@ -405,6 +407,7 @@
       display: flex;
       flex-direction: column;
       gap: 1rem;
+      min-width: 0;
     }
 
     .ppt-inline-frame {
@@ -414,6 +417,32 @@
       border: none;
       border-radius: 12px;
       background: #fff;
+    }
+
+    .pdf-preview-page {
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+    }
+
+    .pdf-preview-page canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .pdf-preview-label {
+      padding: 0.35rem 0.65rem;
+      background: #f8fafc;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      text-align: center;
     }
 
     .sub-title {
@@ -595,6 +624,7 @@
       display: flex;
       flex-direction: column;
       gap: 1rem;
+      min-width: 0;
     }
 
     .ppt-viewer-frame {
@@ -1358,6 +1388,59 @@
       return bytes;
     }
 
+    let pdfJsLibraryPromise;
+    function loadPdfJs() {
+      if (!pdfJsLibraryPromise) {
+        pdfJsLibraryPromise = import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/pdf.min.mjs").then((library) => {
+          library.GlobalWorkerOptions.workerSrc =
+            "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.5.438/pdf.worker.min.mjs";
+          return library;
+        });
+      }
+      return pdfJsLibraryPromise;
+    }
+
+    async function renderPdfPages(dataUrl, container) {
+      try {
+        const pdfjsLib = await loadPdfJs();
+        const pdf = await pdfjsLib.getDocument({ data: dataUrlToUint8Array(dataUrl) }).promise;
+        container.innerHTML = "";
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+          const page = await pdf.getPage(pageNumber);
+          const baseViewport = page.getViewport({ scale: 1 });
+          const availableWidth = Math.max(180, container.clientWidth - 42);
+          const scale = Math.min(2, availableWidth / baseViewport.width);
+          const viewport = page.getViewport({ scale });
+          const outputScale = Math.min(window.devicePixelRatio || 1, 2);
+          const pageEl = document.createElement("div");
+          pageEl.className = "pdf-preview-page";
+          const canvas = document.createElement("canvas");
+          const context = canvas.getContext("2d", { alpha: false });
+          canvas.width = Math.floor(viewport.width * outputScale);
+          canvas.height = Math.floor(viewport.height * outputScale);
+          canvas.style.width = "100%";
+          canvas.style.height = "auto";
+          pageEl.appendChild(canvas);
+
+          const label = document.createElement("div");
+          label.className = "pdf-preview-label";
+          label.textContent = `Page ${pageNumber} of ${pdf.numPages}`;
+          pageEl.appendChild(label);
+          container.appendChild(pageEl);
+
+          await page.render({
+            canvasContext: context,
+            viewport,
+            transform: outputScale === 1 ? null : [outputScale, 0, 0, outputScale, 0, 0],
+            background: "#ffffff"
+          }).promise;
+        }
+      } catch (error) {
+        console.error("PDF preview error:", error);
+        container.innerHTML = `<div class="empty-state">Unable to render this PDF (${escapeHtml(error.message)}). Use the download button above.</div>`;
+      }
+    }
+
     function toEmbedUrl(url) {
       if (!url) return "";
       if (url.includes("drive.google.com")) {
@@ -1395,10 +1478,7 @@
       const isPptx = fileName.endsWith(".pptx") || (item.file_data || "").includes("presentationml.presentation");
 
       if (item.file_data && isPdf) {
-        const bytes = dataUrlToUint8Array(item.file_data);
-        const blob = new Blob([bytes], { type: "application/pdf" });
-        currentBlobUrl = URL.createObjectURL(blob);
-        bodyEl.innerHTML = `<iframe class="ppt-inline-frame" src="${currentBlobUrl}" title="PDF Presentation"></iframe>`;
+        await renderPdfPages(item.file_data, bodyEl);
         return;
       }
 
@@ -1514,10 +1594,7 @@
       const isPptx = fileName.endsWith(".pptx") || (item.file_data || "").includes("presentationml.presentation");
 
       if (item.file_data && isPdf) {
-        const bytes = dataUrlToUint8Array(item.file_data);
-        const blob = new Blob([bytes], { type: "application/pdf" });
-        currentBlobUrl = URL.createObjectURL(blob);
-        bodyEl.innerHTML = `<iframe class="ppt-viewer-frame" src="${currentBlobUrl}" title="PDF Presentation"></iframe>`;
+        await renderPdfPages(item.file_data, bodyEl);
         return;
       }
 
