@@ -928,6 +928,10 @@
           evaluated_at TIMESTAMPTZ DEFAULT NULL
         );
       `);
+      // Older deployments may already have the submissions table without
+      // upload columns. Add them before inserts so file uploads are retained.
+      await neonQuery(`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS file_name TEXT`);
+      await neonQuery(`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS file_data TEXT`);
       await neonQuery(`
         CREATE TABLE IF NOT EXISTS allowed_teams (
           team_name TEXT PRIMARY KEY,
@@ -955,8 +959,6 @@
       } catch {
         allowedList = [];
       }
-      let existingSub = null;
-
       try {
         if (getNeonUrl()) {
           await ensureNeonTables();
@@ -973,20 +975,9 @@
           if (allowRes.rows && allowRes.rows.length > 0) {
             allowedList = allowRes.rows;
           }
-          const subRes = await neonQuery(
-            `SELECT id FROM submissions WHERE LOWER(team_name) = $1 LIMIT 1`,
-            [lower]
-          );
-          if (subRes.rows && subRes.rows.length > 0) {
-            existingSub = subRes.rows[0];
-          }
         }
       } catch (e) {
         console.warn("Eligibility Neon fallback:", e);
-      }
-
-      if (!existingSub) {
-        existingSub = getLocalSubmissions().find((s) => (s.team_name || "").toLowerCase() === lower);
       }
 
       const matchEntry = allowedList.find((t) => (t.team_name || "").toLowerCase() === lower);
@@ -996,9 +987,6 @@
       }
       if (enforce && (!matchEntry || matchEntry.allowed !== true)) {
         return { allowed: false, reason: "This team is not on the allowed teams list. Contact the organizer." };
-      }
-      if (existingSub) {
-        return { allowed: false, reason: `This team has already submitted a PPT (ID: ${existingSub.id}).` };
       }
       return { allowed: true, reason: "Team is allowed to submit PPT." };
     }

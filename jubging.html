@@ -958,6 +958,9 @@
           evaluated_at TIMESTAMPTZ DEFAULT NULL
         );
       `);
+      // Migrate existing tables created before uploaded files were stored.
+      await neonQuery(`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS file_name TEXT`);
+      await neonQuery(`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS file_data TEXT`);
       await neonQuery(`
         CREATE TABLE IF NOT EXISTS allowed_teams (
           team_name TEXT PRIMARY KEY,
@@ -1048,7 +1051,21 @@
         rows = getLocalSubmissions();
       }
 
-      allSubmissions = rows;
+      // Submissions are mirrored in localStorage on the submitting browser.
+      // Merge those copies into the DB results so an upload saved locally
+      // during a DB outage remains visible after the DB becomes reachable.
+      const localById = new Map(getLocalSubmissions().map((item) => [item.id, item]));
+      const merged = new Map();
+      for (const row of rows) {
+        const local = localById.get(row.id);
+        merged.set(row.id, local ? { ...local, ...row,
+          file_name: row.file_name || local.file_name,
+          file_data: row.file_data || local.file_data
+        } : row);
+        localById.delete(row.id);
+      }
+      for (const [id, item] of localById) merged.set(id, item);
+      allSubmissions = Array.from(merged.values());
       if (!selectedId && allSubmissions.length > 0) {
         selectedId = allSubmissions[0].id;
       }
