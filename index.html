@@ -840,111 +840,45 @@
 
   <script>
     // =========================================================================
-    // NEON DATABASE CONFIGURATION
-    // Paste your Neon connection string below OR configure it in jubging.html
-    // Example: "postgresql://user:password@ep-xyz.us-east-2.aws.neon.tech/neondb?sslmode=require"
+    // SUPABASE CONFIGURATION
     // =========================================================================
-    const DEFAULT_NEON_URL = "postgresql://neondb_owner:npg_V3PU1JRFNclz@ep-winter-moon-bevugdbe-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
-    const STORAGE_KEY_NEON = "timeverse_neon_url";
+    const DEFAULT_SUPABASE_URL = "https://qqcwfdaaccqabylcaorh.supabase.co";
+    const DEFAULT_SUPABASE_KEY = "sb_publishable_JFHI9q5BUfBw5Qx4ebggtg_39D2PcYd";
+    const STORAGE_KEY_SUPABASE_URL = "timeverse_supabase_url";
+    const STORAGE_KEY_SUPABASE_KEY = "timeverse_supabase_key";
     const STORAGE_KEY_SUBS = "timeverse_submissions_v1";
     const STORAGE_KEY_ALLOWED = "timeverse_allowed_teams_v1";
     const STORAGE_KEY_ENFORCE = "timeverse_enforce_allowed_v1";
-
-    function getNeonUrl() {
-      return (localStorage.getItem(STORAGE_KEY_NEON) || DEFAULT_NEON_URL || "").trim();
+    const SUBMISSION_PURGE_TOKEN = "timeverse-submission-purge-2026-12-14";
+    if (localStorage.getItem("timeverse_submission_purge_token") !== SUBMISSION_PURGE_TOKEN) {
+      localStorage.removeItem(STORAGE_KEY_SUBS);
+      localStorage.setItem("timeverse_submission_purge_token", SUBMISSION_PURGE_TOKEN);
     }
 
-    function parseNeonEndpoints(connStr) {
-      const url = new URL(connStr.replace(/^postgres(ql)?:\/\//i, "https://"));
-      const directHost = url.hostname.replace("-pooler.", ".");
-      const endpoints = [`https://${directHost}/sql`];
-      if (url.hostname !== directHost) {
-        endpoints.push(`https://${url.hostname}/sql`);
-      }
-      return endpoints;
+    function getSupabaseUrl() {
+      return (localStorage.getItem(STORAGE_KEY_SUPABASE_URL) || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
     }
 
-    function cleanNeonConnStr(connStr) {
-      return connStr.replace(/([?&])channel_binding=[^&]*/gi, "").replace(/\?&/, "?").replace(/[?&]$/, "");
+    function getSupabaseKey() {
+      return (localStorage.getItem(STORAGE_KEY_SUPABASE_KEY) || DEFAULT_SUPABASE_KEY).trim();
     }
 
-    async function neonQuery(query, params = []) {
-      const rawConn = getNeonUrl();
-      if (!rawConn) throw new Error("NO_NEON_URL");
-      const connStr = cleanNeonConnStr(rawConn);
-      const candidates = [
-        "/api/sql",
-        "http://127.0.0.1:3000/api/sql",
-        ...parseNeonEndpoints(connStr)
-      ];
-      let lastErr = null;
-      for (const endpoint of candidates) {
-        try {
-          const res = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Neon-Connection-String": connStr
-            },
-            body: JSON.stringify({ query, params })
-          });
-          if (res.status === 404 || res.status === 405) continue;
-          if (!res.ok) {
-            const errText = await res.text();
-            throw new Error(`Neon HTTP ${res.status}: ${errText}`);
-          }
-          return await res.json();
-        } catch (err) {
-          lastErr = err;
-        }
-      }
-      throw new Error("Could not reach Neon DB (browser CORS blocked). Run 'node server.js' and try again.");
+    async function supabaseRequest(table, { method = "GET", query = "", body, prefer } = {}) {
+      const headers = {
+        apikey: getSupabaseKey(),
+        "Content-Type": "application/json"
+      };
+      if (prefer) headers.Prefer = prefer;
+      const res = await fetch(`${getSupabaseUrl()}/rest/v1/${table}${query ? `?${query}` : ""}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error(`Supabase HTTP ${res.status}: ${await res.text()}`);
+      const text = await res.text();
+      return text ? JSON.parse(text) : [];
     }
 
-    async function ensureNeonTables() {
-      await neonQuery(`
-        CREATE TABLE IF NOT EXISTS submissions (
-          id TEXT PRIMARY KEY,
-          team_name TEXT NOT NULL,
-          track TEXT NOT NULL,
-          leader_name TEXT NOT NULL,
-          leader_email TEXT NOT NULL,
-          phone TEXT NOT NULL,
-          college TEXT NOT NULL,
-          project_title TEXT NOT NULL,
-          abstract TEXT NOT NULL,
-          ppt_url TEXT NOT NULL,
-          repo_url TEXT,
-          file_name TEXT,
-          file_data TEXT,
-          submitted_at TIMESTAMPTZ DEFAULT NOW(),
-          score_problem NUMERIC DEFAULT NULL,
-          score_innovation NUMERIC DEFAULT NULL,
-          score_feasibility NUMERIC DEFAULT NULL,
-          score_technical NUMERIC DEFAULT NULL,
-          score_presentation NUMERIC DEFAULT NULL,
-          total_score NUMERIC DEFAULT NULL,
-          judge_remarks TEXT DEFAULT NULL,
-          evaluated_at TIMESTAMPTZ DEFAULT NULL
-        );
-      `);
-      // Older deployments may already have the submissions table without
-      // upload columns. Add them before inserts so file uploads are retained.
-      await neonQuery(`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS file_name TEXT`);
-      await neonQuery(`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS file_data TEXT`);
-      await neonQuery(`
-        CREATE TABLE IF NOT EXISTS allowed_teams (
-          team_name TEXT PRIMARY KEY,
-          allowed BOOLEAN NOT NULL DEFAULT TRUE,
-          added_at TIMESTAMPTZ DEFAULT NOW()
-        );
-      `);
-      await neonQuery(`
-        CREATE TABLE IF NOT EXISTS hackathon_settings (
-          key TEXT PRIMARY KEY,
-          value TEXT NOT NULL
-        );
-      `);
+    async function ensureSupabaseReady() {
+      await supabaseRequest("submissions", { query: "select=id&limit=1" });
     }
 
     async function checkTeamEligibility(teamName) {
@@ -960,24 +894,21 @@
         allowedList = [];
       }
       try {
-        if (getNeonUrl()) {
-          await ensureNeonTables();
-          const setRes = await neonQuery(
-            `SELECT value FROM hackathon_settings WHERE key = 'enforce_allowed_teams' LIMIT 1`
-          );
-          if (setRes.rows && setRes.rows.length > 0) {
-            enforce = setRes.rows[0].value === "true";
-          }
-          const allowRes = await neonQuery(
-            `SELECT team_name, allowed FROM allowed_teams WHERE LOWER(team_name) = $1 LIMIT 1`,
-            [lower]
-          );
-          if (allowRes.rows && allowRes.rows.length > 0) {
-            allowedList = allowRes.rows;
-          }
+        if (getSupabaseUrl() && getSupabaseKey()) {
+          const setRes = await supabaseRequest("hackathon_settings", {
+            query: "select=value&key=eq.enforce_allowed_teams&limit=1"
+          });
+          if (setRes.length > 0) enforce = setRes[0].value === "true";
+          const allowRes = await supabaseRequest("allowed_teams", {
+            query: "select=team_name,allowed"
+          });
+          // A successful DB lookup is authoritative, including when there is
+          // no matching row. Do not let a stale local allow-list entry approve
+          // a team that is absent from the shared list.
+          allowedList = allowRes || [];
         }
       } catch (e) {
-        console.warn("Eligibility Neon fallback:", e);
+        console.warn("Eligibility Supabase fallback:", e);
       }
 
       const matchEntry = allowedList.find((t) => (t.team_name || "").toLowerCase() === lower);
@@ -1049,11 +980,11 @@
       reader.readAsDataURL(file);
     });
 
-    function showSubmittedView(record, savedToNeon) {
+    function showSubmittedView(record, savedToSupabase) {
       document.getElementById("submissionForm").style.display = "none";
       document.getElementById("formCardTitle").textContent = "PPT Submission Details";
-      document.getElementById("formCardSubtitle").textContent = savedToNeon
-        ? "Saved to Neon PostgreSQL"
+      document.getElementById("formCardSubtitle").textContent = savedToSupabase
+        ? "Saved to Supabase"
         : "Saved locally";
 
       const grid = document.getElementById("submittedDetailsGrid");
@@ -1148,39 +1079,27 @@
         evaluated_at: null
       };
 
-      let savedToNeon = false;
+      let savedToSupabase = false;
       try {
-        if (getNeonUrl()) {
-          await ensureNeonTables();
-          await neonQuery(
-            `INSERT INTO submissions (
-              id, team_name, track, leader_name, leader_email, phone, college,
-              project_title, abstract, ppt_url, repo_url, file_name, file_data, submitted_at
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
-            [
-              record.id, record.team_name, record.track, record.leader_name,
-              record.leader_email, record.phone, record.college, record.project_title,
-              record.abstract, record.ppt_url, record.repo_url, record.file_name,
-              record.file_data, record.submitted_at
-            ]
-          );
-          savedToNeon = true;
+        if (getSupabaseUrl() && getSupabaseKey()) {
+          await supabaseRequest("submissions", { method: "POST", body: record, prefer: "return=minimal" });
+          savedToSupabase = true;
         }
         // Always mirror locally as well
         saveLocalSubmission(record);
 
-        showSubmittedView(record, savedToNeon);
+        showSubmittedView(record, savedToSupabase);
         showSuccessPopup(record.team_name, record.file_name, id);
         e.target.reset();
         attachedFile = { name: "", data: "" };
         document.getElementById("fileInfo").textContent = "No file selected";
       } catch (err) {
         console.error(err);
-        // Save locally so user doesn't lose data if Neon fails
+        // Save locally so user doesn't lose data if Supabase fails
         saveLocalSubmission(record);
         banner.className = "status-banner error";
         banner.innerHTML = `
-          <strong>Neon DB Warning:</strong> ${err.message}.<br/>
+          <strong>Supabase Warning:</strong> ${err.message}.<br/>
           Your submission was saved locally with ID <span class="submission-id-box">${id}</span>. Please notify the organizer.
         `;
       } finally {
@@ -1200,18 +1119,14 @@
 
       let match = null;
       try {
-        if (getNeonUrl()) {
-          const res = await neonQuery(
-            `SELECT id, team_name, project_title, file_name, total_score, evaluated_at, submitted_at
-             FROM submissions
-             WHERE LOWER(id) = $1 OR LOWER(team_name) LIKE $2
-             ORDER BY submitted_at DESC LIMIT 1`,
-            [q, `%${q}%`]
-          );
-          if (res.rows && res.rows.length > 0) match = res.rows[0];
+        if (getSupabaseUrl() && getSupabaseKey()) {
+          const res = await supabaseRequest("submissions", {
+            query: `select=id,team_name,project_title,file_name,total_score,evaluated_at,submitted_at&or=(id.ilike.${encodeURIComponent(q)},team_name.ilike.*${encodeURIComponent(q)}*)&order=submitted_at.desc&limit=1`
+          });
+          if (res.length > 0) match = res[0];
         }
       } catch (e) {
-        console.warn("Neon lookup fallback:", e);
+        console.warn("Supabase lookup fallback:", e);
       }
 
       if (!match) {

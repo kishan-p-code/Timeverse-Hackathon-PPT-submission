@@ -779,24 +779,28 @@
     </section>
   </main>
 
-  <!-- Neon DB Configuration Modal -->
-  <div id="neonModal" class="modal-backdrop">
+  <!-- Supabase Configuration Modal -->
+  <div id="supabaseModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
-        <h3>Neon PostgreSQL Configuration</h3>
+        <h3>Supabase Configuration</h3>
         <button type="button" id="closeModalBtn" class="btn-ghost" style="padding: 0.3rem 0.65rem;">&times;</button>
       </div>
       <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem;">
-        Paste your Neon PostgreSQL connection string to enable shared cloud storage across devices. It is saved in your browser and automatically creates the <code>submissions</code> table.
+        Supabase stores submissions across devices. Configure its project URL and publishable key here. Create the tables first using <code>supabase-schema.sql</code> in the Supabase SQL Editor.
       </p>
       <div class="form-group">
-        <label for="neonUrlInput">Neon Connection String</label>
-        <input type="text" id="neonUrlInput" placeholder="postgresql://neondb_owner:npg_V3PU1JRFNclz@ep-winter-moon-bevugdbe-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"/>
+        <label for="supabaseUrlInput">Supabase Project URL</label>
+        <input type="url" id="supabaseUrlInput" placeholder="https://your-project.supabase.co" />
       </div>
-      <div id="neonTestMsg" style="font-size: 0.83rem; margin-bottom: 1rem; display: none;"></div>
+      <div class="form-group">
+        <label for="supabaseKeyInput">Supabase Publishable Key</label>
+        <input type="password" id="supabaseKeyInput" placeholder="sb_publishable_..." />
+      </div>
+      <div id="supabaseTestMsg" style="font-size: 0.83rem; margin-bottom: 1rem; display: none;"></div>
       <div style="display: flex; gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap;">
-        <button type="button" id="clearNeonBtn" class="btn-ghost">Use Local Mode</button>
-        <button type="button" id="saveNeonBtn" class="btn-primary">Test &amp; Connect Neon</button>
+        <button type="button" id="clearSupabaseBtn" class="btn-ghost">Reset to Defaults</button>
+        <button type="button" id="saveSupabaseBtn" class="btn-primary">Test &amp; Connect Supabase</button>
       </div>
     </div>
   </div>
@@ -861,13 +865,20 @@
     const SESSION_KEY = "timeverse_judge_auth";
 
     // =========================================================================
-    // NEON DATABASE CONFIGURATION
+    // SUPABASE DATABASE CONFIGURATION
     // =========================================================================
-    const DEFAULT_NEON_URL = "postgresql://neondb_owner:npg_V3PU1JRFNclz@ep-winter-moon-bevugdbe-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
-    const STORAGE_KEY_NEON = "timeverse_neon_url";
+    const DEFAULT_SUPABASE_URL = "https://qqcwfdaaccqabylcaorh.supabase.co";
+    const DEFAULT_SUPABASE_KEY = "sb_publishable_JFHI9q5BUfBw5Qx4ebggtg_39D2PcYd";
+    const STORAGE_KEY_SUPABASE_URL = "timeverse_supabase_url";
+    const STORAGE_KEY_SUPABASE_KEY = "timeverse_supabase_key";
     const STORAGE_KEY_SUBS = "timeverse_submissions_v1";
     const STORAGE_KEY_ALLOWED = "timeverse_allowed_teams_v1";
     const STORAGE_KEY_ENFORCE = "timeverse_enforce_allowed_v1";
+    const SUBMISSION_PURGE_TOKEN = "timeverse-submission-purge-2026-12-14";
+    if (localStorage.getItem("timeverse_submission_purge_token") !== SUBMISSION_PURGE_TOKEN) {
+      localStorage.removeItem(STORAGE_KEY_SUBS);
+      localStorage.setItem("timeverse_submission_purge_token", SUBMISSION_PURGE_TOKEN);
+    }
 
     const CRITERIA = [
       { key: "score_problem", label: "1. Problem Identification & Understanding", max: 10 },
@@ -880,100 +891,30 @@
     let allSubmissions = [];
     let selectedId = null;
 
-    function getNeonUrl() {
-      return (localStorage.getItem(STORAGE_KEY_NEON) || DEFAULT_NEON_URL || "").trim();
+    function getSupabaseUrl() {
+      return (localStorage.getItem(STORAGE_KEY_SUPABASE_URL) || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
     }
 
-    function parseNeonEndpoints(connStr) {
-      const url = new URL(connStr.replace(/^postgres(ql)?:\/\//i, "https://"));
-      const directHost = url.hostname.replace("-pooler.", ".");
-      const endpoints = [`https://${directHost}/sql`];
-      if (url.hostname !== directHost) {
-        endpoints.push(`https://${url.hostname}/sql`);
-      }
-      return endpoints;
+    function getSupabaseKey() {
+      return (localStorage.getItem(STORAGE_KEY_SUPABASE_KEY) || DEFAULT_SUPABASE_KEY).trim();
     }
 
-    function cleanNeonConnStr(connStr) {
-      return connStr.replace(/([?&])channel_binding=[^&]*/gi, "").replace(/\?&/, "?").replace(/[?&]$/, "");
+    async function supabaseRequest(table, { method = "GET", query = "", body, prefer } = {}) {
+      const headers = {
+        apikey: getSupabaseKey(),
+        "Content-Type": "application/json"
+      };
+      if (prefer) headers.Prefer = prefer;
+      const res = await fetch(`${getSupabaseUrl()}/rest/v1/${table}${query ? `?${query}` : ""}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error(`Supabase HTTP ${res.status}: ${await res.text()}`);
+      const text = await res.text();
+      return text ? JSON.parse(text) : [];
     }
 
-    async function neonQuery(query, params = []) {
-      const rawConn = getNeonUrl();
-      if (!rawConn) throw new Error("NO_NEON_URL");
-      const connStr = cleanNeonConnStr(rawConn);
-      const candidates = [
-        "/api/sql",
-        "http://127.0.0.1:3000/api/sql",
-        ...parseNeonEndpoints(connStr)
-      ];
-      let lastErr = null;
-      for (const endpoint of candidates) {
-        try {
-          const res = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Neon-Connection-String": connStr
-            },
-            body: JSON.stringify({ query, params })
-          });
-          if (res.status === 404 || res.status === 405) continue;
-          if (!res.ok) {
-            const errText = await res.text();
-            throw new Error(`Neon HTTP ${res.status}: ${errText}`);
-          }
-          return await res.json();
-        } catch (err) {
-          lastErr = err;
-        }
-      }
-      throw new Error("Could not reach Neon DB (browser CORS blocked). Run 'node server.js' and try again.");
-    }
-
-    async function ensureNeonTables() {
-      await neonQuery(`
-        CREATE TABLE IF NOT EXISTS submissions (
-          id TEXT PRIMARY KEY,
-          team_name TEXT NOT NULL,
-          track TEXT NOT NULL,
-          leader_name TEXT NOT NULL,
-          leader_email TEXT NOT NULL,
-          phone TEXT NOT NULL,
-          college TEXT NOT NULL,
-          project_title TEXT NOT NULL,
-          abstract TEXT NOT NULL,
-          ppt_url TEXT NOT NULL,
-          repo_url TEXT,
-          file_name TEXT,
-          file_data TEXT,
-          submitted_at TIMESTAMPTZ DEFAULT NOW(),
-          score_problem NUMERIC DEFAULT NULL,
-          score_innovation NUMERIC DEFAULT NULL,
-          score_feasibility NUMERIC DEFAULT NULL,
-          score_technical NUMERIC DEFAULT NULL,
-          score_presentation NUMERIC DEFAULT NULL,
-          total_score NUMERIC DEFAULT NULL,
-          judge_remarks TEXT DEFAULT NULL,
-          evaluated_at TIMESTAMPTZ DEFAULT NULL
-        );
-      `);
-      // Migrate existing tables created before uploaded files were stored.
-      await neonQuery(`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS file_name TEXT`);
-      await neonQuery(`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS file_data TEXT`);
-      await neonQuery(`
-        CREATE TABLE IF NOT EXISTS allowed_teams (
-          team_name TEXT PRIMARY KEY,
-          allowed BOOLEAN NOT NULL DEFAULT TRUE,
-          added_at TIMESTAMPTZ DEFAULT NOW()
-        );
-      `);
-      await neonQuery(`
-        CREATE TABLE IF NOT EXISTS hackathon_settings (
-          key TEXT PRIMARY KEY,
-          value TEXT NOT NULL
-        );
-      `);
+    async function ensureSupabaseReady() {
+      await supabaseRequest("submissions", { query: "select=id&limit=1" });
     }
 
     function getLocalSubmissions() {
@@ -992,12 +933,12 @@
       const pill = document.getElementById("dbConfigBtn");
       const text = document.getElementById("dbStatusText");
       if (!pill || !text) return;
-      if (getNeonUrl()) {
+      if (getSupabaseUrl() && getSupabaseKey()) {
         pill.classList.add("connected");
-        text.textContent = "Neon DB Connected";
+        text.textContent = "Supabase Connected";
       } else {
         pill.classList.remove("connected");
-        text.textContent = "Local Mode (Setup Neon)";
+        text.textContent = "Local Mode (Setup Supabase)";
       }
     }
 
@@ -1038,13 +979,25 @@
       listEl.innerHTML = `<div class="empty-state">Loading submissions...</div>`;
 
       let rows = [];
-      if (getNeonUrl()) {
+      if (getSupabaseUrl() && getSupabaseKey()) {
         try {
-          await ensureNeonTables();
-          const res = await neonQuery(`SELECT * FROM submissions ORDER BY submitted_at DESC`);
-          rows = res.rows || [];
+          rows = await supabaseRequest("submissions", { query: "select=*&order=submitted_at.desc" });
+
+          // Submissions saved locally while Supabase was unavailable must be
+          // copied into the shared database once the connection recovers.
+          const knownIds = new Set(rows.map((item) => item.id));
+          for (const item of getLocalSubmissions()) {
+            if (knownIds.has(item.id)) continue;
+            await supabaseRequest("submissions", {
+              method: "POST", body: item, prefer: "resolution=ignore-duplicates,return=minimal"
+            });
+            knownIds.add(item.id);
+          }
+          if (knownIds.size > rows.length) {
+            rows = await supabaseRequest("submissions", { query: "select=*&order=submitted_at.desc" });
+          }
         } catch (err) {
-          console.error("Neon fetch error, falling back to local:", err);
+          console.error("Supabase fetch error, falling back to local:", err);
           rows = getLocalSubmissions();
         }
       } else {
@@ -1276,58 +1229,27 @@
         renderList();
 
         try {
-          if (getNeonUrl()) {
-            await ensureNeonTables();
-            const upd = await neonQuery(
-              `UPDATE submissions
-               SET score_problem = $1,
-                   score_innovation = $2,
-                   score_feasibility = $3,
-                   score_technical = $4,
-                   score_presentation = $5,
-                   total_score = $6,
-                   judge_remarks = $7,
-                   evaluated_at = $8
-               WHERE id = $9
-               RETURNING id`,
-              [
-                scores.score_problem,
-                scores.score_innovation,
-                scores.score_feasibility,
-                scores.score_technical,
-                scores.score_presentation,
-                total,
-                remarks,
-                evaluatedAt,
-                item.id
-              ]
-            );
-            if (!upd.rows || upd.rows.length === 0) {
-              await neonQuery(
-                `INSERT INTO submissions (
-                  id, team_name, track, leader_name, leader_email, phone, college,
-                  project_title, abstract, ppt_url, repo_url, file_name, file_data, submitted_at,
-                  score_problem, score_innovation, score_feasibility, score_technical,
-                  score_presentation, total_score, judge_remarks, evaluated_at
-                ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
-                [
-                  item.id, item.team_name, item.track, item.leader_name,
-                  item.leader_email, item.phone, item.college, item.project_title || "",
-                  item.abstract || "", item.ppt_url || "", item.repo_url || "",
-                  item.file_name || "", item.file_data || "", item.submitted_at || evaluatedAt,
-                  scores.score_problem, scores.score_innovation, scores.score_feasibility,
-                  scores.score_technical, scores.score_presentation, total, remarks, evaluatedAt
-                ]
-              );
+          if (getSupabaseUrl() && getSupabaseKey()) {
+            const evaluated = {
+              ...item, ...scores, total_score: total, judge_remarks: remarks, evaluated_at: evaluatedAt
+            };
+            const upd = await supabaseRequest("submissions", {
+              method: "PATCH", query: `id=eq.${encodeURIComponent(item.id)}&select=id`,
+              body: {
+                ...scores, total_score: total, judge_remarks: remarks, evaluated_at: evaluatedAt
+              }, prefer: "return=representation"
+            });
+            if (!upd.length) {
+              await supabaseRequest("submissions", { method: "POST", body: evaluated, prefer: "return=minimal" });
             }
           }
 
           msg.style.color = "#059669";
-          msg.textContent = `Saved to Neon! Total Score: ${total} / 50`;
+          msg.textContent = `Saved to Supabase! Total Score: ${total} / 50`;
         } catch (err) {
           console.error(err);
           msg.style.color = "#fbbf24";
-          msg.textContent = `Saved locally (${total}/50). Neon sync failed: ${err.message}`;
+          msg.textContent = `Saved locally (${total}/50). Supabase sync failed: ${err.message}`;
         } finally {
           btn.disabled = false;
           btn.textContent = "Save Evaluation";
@@ -1367,37 +1289,41 @@
       URL.revokeObjectURL(url);
     });
 
-    // Neon Modal
-    const neonModal = document.getElementById("neonModal");
+    // Supabase Modal
+    const supabaseModal = document.getElementById("supabaseModal");
     const dbConfigBtn = document.getElementById("dbConfigBtn");
     if (dbConfigBtn) {
       dbConfigBtn.addEventListener("click", () => {
-        document.getElementById("neonUrlInput").value = getNeonUrl();
-        document.getElementById("neonTestMsg").style.display = "none";
-        neonModal.classList.add("open");
+        document.getElementById("supabaseUrlInput").value = getSupabaseUrl();
+        document.getElementById("supabaseKeyInput").value = getSupabaseKey();
+        document.getElementById("supabaseTestMsg").style.display = "none";
+        supabaseModal.classList.add("open");
       });
     }
     document.getElementById("closeModalBtn").addEventListener("click", () => {
-      neonModal.classList.remove("open");
+      supabaseModal.classList.remove("open");
     });
-    document.getElementById("clearNeonBtn").addEventListener("click", () => {
-      localStorage.removeItem(STORAGE_KEY_NEON);
+    document.getElementById("clearSupabaseBtn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY_SUPABASE_URL);
+      localStorage.removeItem(STORAGE_KEY_SUPABASE_KEY);
       updateDbBadge();
-      neonModal.classList.remove("open");
+      supabaseModal.classList.remove("open");
       if (sessionStorage.getItem(SESSION_KEY) === "true") loadSubmissions();
     });
-    document.getElementById("saveNeonBtn").addEventListener("click", async () => {
-      const val = document.getElementById("neonUrlInput").value.trim();
-      const msg = document.getElementById("neonTestMsg");
-      if (!val) return;
+    document.getElementById("saveSupabaseBtn").addEventListener("click", async () => {
+      const url = document.getElementById("supabaseUrlInput").value.trim().replace(/\/$/, "");
+      const key = document.getElementById("supabaseKeyInput").value.trim();
+      const msg = document.getElementById("supabaseTestMsg");
+      if (!url || !key) return;
       msg.style.display = "block";
       msg.style.color = "#94a3b8";
-      msg.textContent = "Testing connection and creating tables...";
-      localStorage.setItem(STORAGE_KEY_NEON, val);
+      msg.textContent = "Testing Supabase connection...";
+      localStorage.setItem(STORAGE_KEY_SUPABASE_URL, url);
+      localStorage.setItem(STORAGE_KEY_SUPABASE_KEY, key);
       try {
-        await ensureNeonTables();
+        await ensureSupabaseReady();
         msg.style.color = "#059669";
-        msg.textContent = "Connected to Neon PostgreSQL! Table 'submissions' is ready.";
+        msg.textContent = "Connected to Supabase!";
         updateDbBadge();
         if (sessionStorage.getItem(SESSION_KEY) === "true") await loadSubmissions();
       } catch (err) {
@@ -1711,12 +1637,15 @@
       enforceAllowed = localStorage.getItem(STORAGE_KEY_ENFORCE) === "true";
 
       try {
-        if (getNeonUrl()) {
-          await ensureNeonTables();
-          const setRes = await neonQuery(`SELECT value FROM hackathon_settings WHERE key = 'enforce_allowed_teams' LIMIT 1`);
-          if (setRes.rows && setRes.rows.length > 0) enforceAllowed = setRes.rows[0].value === "true";
-          const res = await neonQuery(`SELECT team_name, allowed FROM allowed_teams ORDER BY added_at DESC`);
-          if (res.rows) allowedTeams = res.rows;
+        if (getSupabaseUrl() && getSupabaseKey()) {
+          const setRes = await supabaseRequest("hackathon_settings", {
+            query: "select=value&key=eq.enforce_allowed_teams&limit=1"
+          });
+          if (setRes.length > 0) enforceAllowed = setRes[0].value === "true";
+          const res = await supabaseRequest("allowed_teams", {
+            query: "select=team_name,allowed,added_at&order=added_at.desc"
+          });
+          allowedTeams = res || [];
           saveLocalAllowed();
         }
         statusEl.textContent = `${allowedTeams.length} team(s) in list`;
@@ -1783,16 +1712,15 @@
       saveLocalAllowed();
       renderAllowedTeams();
       try {
-        if (getNeonUrl()) {
-          await ensureNeonTables();
-          await neonQuery(
-            `INSERT INTO allowed_teams (team_name, allowed) VALUES ($1, $2)
-             ON CONFLICT (team_name) DO UPDATE SET allowed = EXCLUDED.allowed`,
-            [clean, allowed]
-          );
+        if (getSupabaseUrl() && getSupabaseKey()) {
+          await supabaseRequest("allowed_teams", {
+            method: "POST", query: "on_conflict=team_name",
+            body: { team_name: clean, allowed },
+            prefer: "resolution=merge-duplicates,return=minimal"
+          });
         }
       } catch (err) {
-        document.getElementById("allowedTeamsStatus").textContent = `Saved locally (Neon sync error: ${err.message})`;
+        document.getElementById("allowedTeamsStatus").textContent = `Saved locally (Supabase sync error: ${err.message})`;
       }
     }
 
@@ -1801,11 +1729,13 @@
       saveLocalAllowed();
       renderAllowedTeams();
       try {
-        if (getNeonUrl()) {
-          await neonQuery(`DELETE FROM allowed_teams WHERE team_name = $1`, [teamName]);
+        if (getSupabaseUrl() && getSupabaseKey()) {
+          await supabaseRequest("allowed_teams", {
+            method: "DELETE", query: `team_name=eq.${encodeURIComponent(teamName)}`
+          });
         }
       } catch (err) {
-        document.getElementById("allowedTeamsStatus").textContent = `Removed locally (Neon sync error: ${err.message})`;
+        document.getElementById("allowedTeamsStatus").textContent = `Removed locally (Supabase sync error: ${err.message})`;
       }
     }
 
@@ -1820,13 +1750,12 @@
       enforceAllowed = e.target.checked;
       saveLocalAllowed();
       try {
-        if (getNeonUrl()) {
-          await ensureNeonTables();
-          await neonQuery(
-            `INSERT INTO hackathon_settings (key, value) VALUES ('enforce_allowed_teams', $1)
-             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-            [enforceAllowed ? "true" : "false"]
-          );
+        if (getSupabaseUrl() && getSupabaseKey()) {
+          await supabaseRequest("hackathon_settings", {
+            method: "POST", query: "on_conflict=key",
+            body: { key: "enforce_allowed_teams", value: enforceAllowed ? "true" : "false" },
+            prefer: "resolution=merge-duplicates,return=minimal"
+          });
         }
       } catch (err) {
         document.getElementById("allowedTeamsStatus").textContent = `Setting saved locally (${err.message})`;
