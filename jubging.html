@@ -751,7 +751,7 @@
 
     <section class="controls-bar">
       <div class="filters-left">
-        <input type="text" id="searchInput" placeholder="Search team, title, or ID..." />
+        <input type="search" id="searchInput" name="submissionSearch" placeholder="Search team, title, or ID..." autocomplete="off" autocorrect="off" spellcheck="false" />
         <select id="statusFilter">
           <option value="all">All Statuses</option>
           <option value="pending">Pending Only</option>
@@ -980,6 +980,7 @@
       document.getElementById("dashboardSection").style.display = isAuthed ? "block" : "none";
       document.getElementById("logoutBtn").style.display = isAuthed ? "inline-flex" : "none";
       if (isAuthed) {
+        document.getElementById("searchInput").value = "";
         loadSubmissions();
       }
     }
@@ -992,6 +993,9 @@
 
       if (email === JUDGE_EMAIL.toLowerCase() && pass === JUDGE_PASS) {
         err.style.display = "none";
+        // Browsers sometimes autofill the judge email into the dashboard
+        // search field. Start with an unfiltered team list after sign-in.
+        document.getElementById("searchInput").value = "";
         sessionStorage.setItem(SESSION_KEY, "true");
         checkAuth();
       } else {
@@ -1080,7 +1084,15 @@
     }
 
     function renderList() {
-      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const searchInput = document.getElementById("searchInput");
+      let q = searchInput.value.trim().toLowerCase();
+      // Browsers can autofill the judge login email into this search field
+      // after the dashboard first renders. Email isn't a supported filter,
+      // so discard it before any redraw (including team selection).
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(q)) {
+        searchInput.value = "";
+        q = "";
+      }
       const status = document.getElementById("statusFilter").value;
       const sort = document.getElementById("sortOrder").value;
 
